@@ -13,111 +13,83 @@ Verify in a separate development vault. Never use a primary vault as the first t
 
 ## Select commands from the repository
 
-Inspect `package.json` and the lockfile before running commands. Use the established package manager and scripts; do not assume every repository exposes the sample plugin's commands.
+Inspect `package.json` and the lockfile before running commands. Use the established package manager and scripts.
 
-Typical source-project layers are:
+For a trusted source project, verify the affected layers.
 
 1. Install dependencies with the lockfile-compatible command.
-2. Run type checking and the production build, not only watch mode.
-3. Run linting, formatting checks, and tests for pure logic.
-4. Run the skill's static audit and `git diff --check`.
-5. Inspect `main.js` with `node --check`; confirm release builds contain no source maps or development endpoints.
+2. Run type checking and the production build.
+3. Check [lint scope and type information](eslint-and-code-quality.md), run formatting checks and test pure logic.
+4. Re-run the same audit mode as the baseline. Run `git diff --check` when working in Git.
+5. Inspect `main.js` with `node --check`. Confirm release builds contain no source maps or development endpoints.
 6. Install the production artifacts and perform live plugin verification.
 
-The current official sample exposes `dev`, `lint`, and `build`, with `build` type-checking before an esbuild production bundle. Treat those names as a baseline only; follow the inspected repository scripts and lockfile.
+The current official sample exposes `dev`, `lint`, and `build`, with `build` type-checking before an esbuild production bundle. Treat those names as a baseline only. Follow the inspected repository scripts and lockfile.
 
 For an artifact-only repository, run `node --check main.js`, JSON parsing, the static audit, and `git diff --check`. State that TypeScript and source-level tests were unavailable.
 
 ## Prepare a development vault
 
-Install the plugin under:
+Use the development vault's plugin directory.
 
 ```text
 <dev-vault>/<config-dir>/plugins/<manifest.id>/
 ```
 
-Copy or link `main.js`, `manifest.json`, and optional `styles.css`. Do not hardcode `.obsidian`; use the vault's configured directory in instructions and `Vault.configDir` in plugin code.
+Copy or link `main.js`, `manifest.json`, and optional `styles.css`. Use the vault's configured directory in instructions and `Vault.configDir` in plugin code.
 
 Use development watch mode for iteration. Before release, run the production build, install those exact artifacts in a clean disposable vault, and repeat the affected checks. Include a fresh install and an upgrade from the previous release when settings or stored data changed.
 
 ## Use the Obsidian CLI
 
-Require Obsidian to be open. Run `obsidian help` first because the installed CLI is authoritative. Parameters use `key=value`; flags have no value. Target the intended vault explicitly when more than one vault may be open:
+Run `obsidian help` first. Use the CLI shipped with the installed Obsidian app and confirm the app is open with CLI support enabled. Substitute the intended test vault and plugin ID on **every** command. A sandbox or a disabled CLI can prevent connection.
+
+For ordinary code changes, attach capture before reloading so initialization errors are visible. Check prior debugger state and avoid disrupting another debugging session. After a manifest change restart Obsidian instead, reconnect and verify the loaded metadata.
 
 ```bash
-obsidian vault="Development Vault" plugin:reload id=my-plugin
+obsidian vault="Development Vault" dev:debug on
+obsidian vault="Development Vault" plugin:reload id=marker-shelf
 obsidian vault="Development Vault" dev:errors
-obsidian vault="Development Vault" dev:console level=error
 ```
 
-Use this loop after each meaningful change:
+Exercise the changed behavior, then check errors again. For visual changes, scope DOM inspection to a plugin-owned selector and keep screenshots in a private temporary location.
 
-1. If `manifest.json` changed, restart Obsidian before judging the result. Otherwise reload the plugin:
+```bash
+obsidian vault="Development Vault" dev:errors
+obsidian vault="Development Vault" dev:console level=error
+obsidian vault="Development Vault" dev:dom selector=".marker-shelf" text
+obsidian vault="Development Vault" dev:screenshot
+```
 
-   ```bash
-   obsidian plugin:reload id=my-plugin
-   ```
+For mobile-compatible flows repeat with `obsidian vault="Development Vault" dev:mobile on`. Restore prior state with `dev:mobile off` and `dev:debug off` in that same vault only if you enabled them. Finish release-critical mobile flows on a device. Emulation cannot verify the mobile adapter, OS APIs or software keyboard.
 
-2. Inspect uncaught errors:
-
-   ```bash
-   obsidian dev:errors
-   ```
-
-3. Exercise the changed interaction. Use `obsidian eval` only for small, read-only inspection or deliberately scoped setup:
-
-   ```bash
-   obsidian eval code="app.plugins.enabledPlugins.has('my-plugin')"
-   ```
-
-4. Inspect error-level console output:
-
-   ```bash
-   obsidian dev:console level=error
-   ```
-
-5. Verify the rendered result:
-
-   ```bash
-   obsidian dev:dom selector=".my-plugin-view" text
-   obsidian dev:screenshot path=/tmp/my-plugin-check.png
-   ```
-
-6. For mobile-compatible plugins, toggle emulation and repeat the affected flow:
-
-   ```bash
-   obsidian dev:mobile on
-   ```
-
-Turn mobile emulation off after verification if the CLI supports the corresponding command. Finish release-critical mobile flows on an actual device because emulation does not reproduce the mobile adapter, operating-system APIs, touch behavior, or software keyboard completely.
-
-Do not expose secret values or private note text through `eval`, console capture, DOM output, or screenshots.
+Avoid exposing secrets or private notes through logs, DOM output, screenshots or `eval`. Prefer dedicated CLI commands. Limit any necessary evaluation to scoped inspection of the test vault.
 
 ## Fall back when live automation is unavailable
 
 Restart or reload Obsidian, enable the installed plugin, and exercise the same checks manually.
 
-Record the absence of a running Obsidian instance or CLI as an untested live path, not as a passed test.
+Distinguish manual results from automated ones. If the app is unavailable, report live behavior as untested.
 
 ## Build a focused regression matrix
 
-Select rows that intersect the change:
+Select rows that intersect the change.
 
 | Area | Minimum checks |
 | --- | --- |
-| Lifecycle | Enable, reload, disable, re-enable, restart; verify no duplicate UI, listeners, or timers |
+| Lifecycle | Enable, reload, disable, re-enable, restart. Verify no duplicate UI, listeners, or timers |
 | Commands/ribbon | Command palette, ribbon, repeated invocation, unavailable-state behavior |
 | Custom view | First open, restored workspace, close/reopen, split leaf, pop-out if supported |
 | Deferred view | Query while deferred, reveal, restored layout, optional background load on supported versions |
-| Settings | Fresh defaults, persistence, invalid stored/input values, migration, global settings search |
+| Settings | Fresh defaults, [whole-object migration](settings-and-migration.md#regression-checks), failed save, invalid values, global search |
 | Dual settings support | Declarative UI on 1.13+, imperative UI below 1.13, synchronized controls and persistence |
 | Vault writes | New file, existing file, renamed/deleted target, concurrent edit, invalid path |
-| Editor/Markdown | Selection/cursor/undo in edit mode, Live Preview decorations, Reading view processor, large viewport |
+| Editor/Markdown | Selection, cursor, undo, [paste/drop ownership](editor-integration.md#paste-and-drop), Live Preview, Reading view, large viewport |
 | Search/index | Empty vault, cache invalidation after change/delete/rename, large result set |
 | Network | Missing secret, bad URL, authentication error, timeout, malformed response, retry |
-| CSS/UI | Light/dark/community theme, narrow width, zoom, keyboard, focus, reduced motion, long text, RTL |
+| CSS/UI | [Accessible interactions](accessibility.md#acceptance-checks), themes, zoom, reduced motion, long text, RTL |
 | Mobile | Touch, software keyboard, rotation/narrow view, platform-gated paths |
-| Privacy | No secrets in `data.json` or logs; no unintended note content in requests |
+| Privacy | No secrets in `data.json` or logs. No unintended note content in requests |
 
 For destructive paths, create disposable fixture notes, confirm trash behavior, and verify that unrelated files remain unchanged.
 
@@ -125,4 +97,4 @@ For destructive paths, create disposable fixture notes, confirm trash behavior, 
 
 List exact commands and outcomes. Distinguish static validation, automated live checks, and manual checks. Mention warnings accepted with rationale and any path that could not be tested.
 
-Official CLI reference: [Obsidian CLI](https://help.obsidian.md/cli)
+See [Obsidian CLI](https://obsidian.md/help/cli) and the [official CLI skill](https://github.com/obsidianmd/obsidian-skills/blob/main/plugins/obsidian/skills/obsidian-cli/SKILL.md).

@@ -1,4 +1,4 @@
 interface:
   display_name: "Obsidian Plugin Development"
-  short_description: "Build, debug, verify, and release Obsidian plugins"
-  default_prompt: "Use $obsidian-plugin-dev-skill to inspect this repository and its compatibility target, implement the requested Obsidian plugin change safely, build it, and verify the affected behavior in a development vault."
+  short_description: "Build, review, test, and release Obsidian plugins"
+  default_prompt: "Use $obsidian-plugin-dev-skill to handle my Obsidian plugin task, preserve existing data and compatibility, and verify the affected behavior."

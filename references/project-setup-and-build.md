@@ -1,6 +1,6 @@
 # Project setup and build
 
-Use this reference when creating, restructuring, or auditing a source project. Treat the current official [obsidian-sample-plugin](https://github.com/obsidianmd/obsidian-sample-plugin) as a baseline, not as permission to overwrite an established repository's conventions.
+Use this reference when creating, restructuring, or auditing a source project. Start with the [official sample](https://github.com/obsidianmd/obsidian-sample-plugin) for new work and preserve the conventions of existing projects.
 
 ## Contents
 
@@ -13,11 +13,11 @@ Use this reference when creating, restructuring, or auditing a source project. T
 
 ## Classify the repository
 
-Use evidence rather than filenames alone:
+Distinguish source from generated output by inspecting the files and build scripts.
 
 | Mode | Typical evidence | Editing rule |
 | --- | --- | --- |
-| Source | TypeScript/JavaScript modules, package scripts, bundler config | Edit source; build `main.js` |
+| Source | TypeScript/JavaScript modules, package scripts, bundler config | Edit source and build `main.js` |
 | Artifact-only | Root `main.js`, `manifest.json`, optional `styles.css`, no reproducible source toolchain | Patch the bundle narrowly |
 | Mixed | Source plus built output | Follow `.gitignore`, release workflow, and contributor docs |
 
@@ -25,16 +25,16 @@ Check whether `main.js` is tracked, ignored, or generated only for GitHub releas
 
 ## Create from the official sample
 
-For a new plugin:
+Start a new plugin in an empty directory or preview proposed changes first. Preserve existing files, including `.gitignore`.
 
 1. Fetch or use GitHub's template flow from the current official sample.
 2. Rename placeholder classes, settings, commands, strings, and package metadata immediately.
-3. Set `manifest.id` before installing into the development vault; make the plugin folder match it.
+3. Set `manifest.id` before installing into the development vault. Make the plugin folder match it.
 4. Remove every sample ribbon action, command, modal, status item, interval, and setting that the product does not need.
-5. Keep the root release contract: `manifest.json`, `versions.json`, generated `main.js`, and optional `styles.css`.
-6. Commit the selected package manager's lockfile.
+5. Prepare root `manifest.json`, any required historical `versions.json` mapping, generated `main.js` and optional `styles.css`. Check the [release assets](release-and-submission.md#build-and-verify-release-assets) separately.
+6. Keep the package manager's lockfile with the source.
 
-Do not copy dependency versions from memory. Use the current sample and then respect the repository's package manager and compatibility requirements.
+Check the current template for toolchain changes before copying configuration.
 
 ## Organize source modules
 
@@ -46,48 +46,47 @@ Do not copy dependency versions from memory. Use the current sample and then res
 
 ## Preserve the build contract
 
-The official sample demonstrates these useful invariants:
+Check the following properties of a sample-based project.
 
 - `src/main.ts` is the bundle entry point and default-exports the plugin class.
 - Development watch and production builds share one bundler configuration.
 - The production command type-checks before bundling.
 - `main.js` is a CommonJS bundle at the repository root.
 - `obsidian`, Electron, CodeMirror/Lezer packages, and Node built-ins remain external.
-- Development builds include diagnostics or source maps; production builds disable maps and enable minification/tree shaking.
+- Development builds include diagnostics or source maps. Production builds disable maps and enable minification/tree shaking.
 - TypeScript uses strict checking, a modern ECMAScript target, isolated modules, consistent casing, and additional fallthrough/return/index checks.
-- Linting includes the Obsidian-specific ESLint plugin.
+- Audit [ESLint scope](eslint-and-code-quality.md) against the installed plugin version. The sample's configuration can differ from a newer preset.
 - The version script synchronizes `package.json`, `manifest.json`, and `versions.json` according to repository policy.
 
-Inspect the actual scripts before running them. A common official-template sequence is:
+Inspect the actual scripts before running them. The official npm template supports this sequence.
 
 ```bash
 npm install
-npm run dev
 npm run lint
 npm run build
 ```
 
-Use `npm ci` in CI when the lockfile and repository support it. Never assume a successful watch build is a release build; run the production command and inspect the emitted artifact.
+Run `npm run dev` separately for watch mode. Use `npm ci` in CI when the lockfile and repository support it. Run the production command and inspect the emitted artifact even when the watch build succeeds.
 
-When changing the bundler, verify all of the following:
+After a bundler change, check each property in the production output.
 
-- the entry point is correct;
-- the output remains root `main.js` in CommonJS format;
-- Obsidian-provided packages are not bundled;
-- production maps and development-only endpoints are absent;
-- `styles.css` remains optional and is included only when used;
-- the built plugin loads without a Node resolution error inside Obsidian.
+- The entry point is correct.
+- The output remains root `main.js` in CommonJS format.
+- Obsidian-provided packages are not bundled.
+- Production maps and development-only endpoints are absent.
+- `styles.css` remains optional and is included only when used.
+- The built plugin loads without a Node resolution error inside Obsidian.
 
 ## Keep compatibility explicit
 
-Treat these as one compatibility contract:
+Check compatibility across four sources of evidence.
 
-- `manifest.minAppVersion` declares the minimum app version for the current release;
-- `versions.json` lets older app versions resolve a compatible historical release;
-- installed `obsidian` declarations determine what compiles locally;
-- runtime guards such as `requireApiVersion()` protect optional newer paths but do not automatically make an otherwise incompatible plugin safe.
+- `manifest.minAppVersion` declares the minimum app version for the current release.
+- `versions.json` lets older app versions resolve a compatible historical release.
+- Installed `obsidian` declarations determine what compiles locally.
+- Runtime guards such as `requireApiVersion()` protect optional newer paths but do not automatically make an otherwise incompatible plugin safe.
 
-Compile success against current `obsidian` types does not prove compatibility with an older `minAppVersion`. For every newer API, determine its introduction version and either bump the manifest, provide an older implementation, or guard a truly optional path.
+Compile success against current `obsidian` types does not prove compatibility with an older `minAppVersion`. For every newer API, determine its introduction version and prefer an older implementation or a guard for a truly optional feature. Explain the impact on existing users before raising the minimum.
 
 Restart Obsidian after changing `manifest.json`. A plugin reload is sufficient for ordinary source changes but may not refresh manifest metadata.
 

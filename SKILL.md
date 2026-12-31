@@ -1,80 +1,52 @@
 ---
 name: obsidian-plugin-dev-skill
-description: Build, modify, debug, test, review, and release Obsidian community plugins across TypeScript source projects and artifact-only repositories. Use for manifests, lifecycle, commands, views, settings, Vault or Editor operations, CodeMirror extensions, Secret Storage, network calls, CSS, desktop/mobile compatibility, local Obsidian verification, packaging, or Community Plugins submission.
+description: Build, debug, review, test, and release Obsidian community plugins. Use for plugin source or installed main.js bundles, Obsidian API compatibility, settings migrations, editor extensions, UI, build issues, and Community directory reviews. Ordinary note and vault management belongs to the relevant Obsidian tools.
 ---
 
-# Obsidian Plugin Development
+# Obsidian plugin development
 
-Develop against the repository's actual structure, installed `obsidian` types, and declared compatibility range. Treat vault contents as user-owned, concurrently editable data. Verify user-visible behavior inside Obsidian whenever a development vault is available.
+Work from the requested change, the repository's conventions and the oldest supported Obsidian version. Preserve existing installs and user data. For diagnosis or review, report evidence and suggested fixes without editing unless asked.
 
-## Establish repository truth
+## Establish the baseline
 
-1. Read every applicable `AGENTS.md` and inspect the initial dirty state.
-2. Inspect `manifest.json`, `versions.json`, `package.json`, lockfiles, TypeScript and bundler configuration, source folders, workflows, tests, `main.js`, and `styles.css` as available.
-3. Resolve this skill's directory from the loaded `SKILL.md`, then run:
+1. Read applicable `AGENTS.md` files and inspect the initial working tree. Locate the plugin root, manifest, lockfile, scripts, source, workflows and shipped files. For an empty project, start with [project setup](references/project-setup-and-build.md) and audit once a manifest exists.
+2. Confirm the layout. For source projects, edit source and rebuild. For mixed repositories, follow the project's policy on tracked output. For an installed bundle with no source toolchain, locate module comments, registrations and symbols, patch narrowly and preserve CommonJS. Avoid large formatting changes or adding a parallel build system.
+3. Compare `manifest.minAppVersion`, `versions.json`, installed `obsidian` declarations and actual API use. Keep older paths usable. Explain the compatibility cost before changing a minimum version.
+4. For a plugin change or audit, resolve the script relative to this skill and run it before and after the change. Choose one invocation for the task.
 
-   ```bash
-   python3 <skill-dir>/scripts/audit_plugin.py <plugin-root>
-   ```
+```bash
+python3 "<skill-dir>/scripts/audit_plugin.py" "<plugin-root>" --json
+python3 "<skill-dir>/scripts/audit_plugin.py" "<plugin-root>" --published-id "<id-from-existing-release>"
+python3 "<skill-dir>/scripts/audit_plugin.py" "<plugin-root>" --submission
+```
 
-4. Classify the repository:
-   - **Source project**: edit source and rebuild generated artifacts.
-   - **Artifact-only**: patch `main.js` narrowly; do not invent a toolchain for a focused fix.
-   - **Mixed**: follow the repository's documented policy for tracked or release-only bundles.
-5. Derive the package manager from the lockfile and the supported Obsidian API from `manifest.minAppVersion`, installed type declarations, and compatibility metadata. Do not copy a current documentation example into an older target without checking availability.
+Use the default for routine work or unknown publication history. Supply an independently verified ID when maintaining a published plugin. Reserve `--submission` for a first Community listing. Preserve published IDs, command bindings and view types even when current naming guidance differs.
 
-Read [project-setup-and-build.md](references/project-setup-and-build.md) before creating, scaffolding, restructuring, or changing build tooling.
+## Choose references by task
 
-## Select the task route
+| Task | Read when relevant |
+| --- | --- |
+| Create a plugin, inspect a build or change tooling | [Project setup and build](references/project-setup-and-build.md) |
+| Manage resources, write notes, handle secrets or support mobile | [Runtime engineering](references/runtime-engineering.md) |
+| Change settings UI, storage or migration logic | [Settings and migration](references/settings-and-migration.md) |
+| Add commands, views, modals, menus or framework UI | [UI patterns](references/ui-patterns.md) |
+| Style a plugin or verify keyboard, pop-out and touch behavior | [CSS variables](references/css-variables.md) and [accessibility](references/accessibility.md) |
+| Work on selections, paste, drop, Markdown rendering or CodeMirror | [Editor integration](references/editor-integration.md) |
+| Configure lint, investigate a rule or audit source coverage | [ESLint and code quality](references/eslint-and-code-quality.md) |
+| Reproduce a bug, reload a build or verify behavior | [Testing and debugging](references/testing-and-debugging.md) |
+| Prepare a release or interpret review findings | [Release and submission](references/release-and-submission.md) and [Community scanner](references/community-scanner.md) |
 
-- **Create**: start from the current official `obsidian-sample-plugin` unless the user supplied another template. Use a disposable development vault and make the local plugin folder match `manifest.id`.
-- **Implement or fix**: trace registrations and visible entry points into domain logic and persistence. Change source rather than bundle output when source exists.
-- **Diagnose**: reproduce and isolate the cause. Do not implement a fix unless requested.
-- **Review**: prioritize data loss, race conditions, lifecycle leaks, private or deprecated API use, mobile failures, compatibility errors, security/policy violations, and missing verification.
-- **Release**: read [release-and-submission.md](references/release-and-submission.md). Tagging, publishing, uploading, and submitting require explicit authorization.
+## Preserve plugin behavior
 
-## Preserve Obsidian contracts
+- Use the supplied `App`, public APIs and lifecycle owners. Register resources with the shortest appropriate owner. Defer workspace-dependent startup to `onLayoutReady()` and invalidate in-flight work on unload.
+- Use `Editor` for the active buffer, synchronous `Vault.process()` for background transforms and `FileManager.processFrontMatter()` for properties. After async preparation, compare current content inside the write and surface conflicts. Resolve normalized paths and narrow file types before use.
+- Trace the complete persisted object before introducing automatic settings saves. Preserve unrelated data on upgrade and retry. Store only secret identifiers in settings.
+- Disclose network use and transmitted fields. Prefer `requestUrl()`. Keep secrets and private notes out of logs. Follow Community policies on telemetry, remote execution and self-updates.
+- Keep mobile entry points free of desktop-only imports. Check platform, fallback behavior, installed typings and minimum versions before choosing an API.
 
-- Keep `onload()` to settings/state loading and capability registration. Put startup work that needs initialized workspace state in `workspace.onLayoutReady()`.
-- Give every resource a lifecycle owner. Prefer `registerEvent`, `registerDomEvent`, `registerInterval`, and child `Component`s; clean up manual resources in the matching `onunload()`, `onClose()`, or child `onunload()`.
-- Use `this.app`, not global `app`. Use public APIs and installed typings; do not depend on undocumented DOM structure, internal CSS classes, or private properties without an explicit, isolated compatibility decision.
-- Use `Editor` for an active note, synchronous `Vault.process()` for background transforms, and `FileManager.processFrontMatter()` for properties. When async preparation precedes a write, compare the current content inside `Vault.process()` and refuse to overwrite an intervening edit.
-- Normalize user-defined vault paths, resolve direct paths without scanning all files, and verify `TFile`, `TFolder`, and `FileSystemAdapter` values with `instanceof`.
-- Load settings with complete defaults and explicit, retry-safe migrations. Store credentials through Secret Storage and persist only secret identifiers.
-- Disclose network use and transmitted data. Prefer `requestUrl`; never add client-side telemetry, remote code loading, self-installation, or self-update behavior.
-- Keep mobile-compatible code free of top-level Node/Electron imports. Use `Platform`; mark the plugin desktop-only when a core path cannot work without desktop APIs.
-- Use stable command and view IDs. Do not include the plugin ID in command IDs, provide default hotkeys, keep persistent references to custom views, or detach leaves in `onunload()`.
+## Verify the change
 
-Read [runtime-engineering.md](references/runtime-engineering.md) before changing lifecycle, persistence, secrets, networking, mobile behavior, or startup work. Read [ui-patterns.md](references/ui-patterns.md) before changing commands, settings UI, views, modals, menus, CSS, accessibility, or framework-mounted UI. Read [editor-integration.md](references/editor-integration.md) before changing active-editor operations, Reading view rendering, or Live Preview behavior.
-
-## Verify in layers
-
-1. Run the audit again and resolve errors; evaluate warnings against the declared target.
-2. Inspect package scripts, then run the repository's production build, typecheck, lint, tests, and formatting checks as available.
-3. For artifact-only work, at minimum run:
-
-   ```bash
-   node --check main.js
-   git diff --check
-   ```
-
-4. Follow [testing-and-debugging.md](references/testing-and-debugging.md) in a disposable vault: install the built artifacts, restart after manifest changes, otherwise reload, inspect errors, exercise the behavior, and inspect the DOM or capture a screenshot when visual output matters.
-5. Test enable, reload, disable, re-enable, and cleanup. Add empty, invalid, missing-file, renamed-file, concurrent-edit, and network-failure cases when relevant.
-6. Test narrow layouts and actual mobile behavior for `isDesktopOnly: false`; mobile emulation is an early check, not a substitute for a device.
-7. Report commands run, behavior observed, and environment-dependent paths that remain untested.
-
-## Handle artifact-only repositories
-
-- Recover readable module boundaries from bundle comments and symbols. Search for registrations, view types, class names, notices, and source-module comments instead of reading a large bundle sequentially.
-- Keep patches local and preserve CommonJS loading. Avoid broad formatting or minification changes.
-- Do not claim TypeScript, source-level, or reproducible-build verification when source and build configuration are absent.
-- Recommend rebuilding from the original source when available, while still completing a safe focused artifact fix when the artifact is the only repository supplied.
-
-## Use references progressively
-
-- [project-setup-and-build.md](references/project-setup-and-build.md): repository layout, official template, toolchain, artifacts, compatibility.
-- [runtime-engineering.md](references/runtime-engineering.md): lifecycle ownership, safe writes, migrations, secrets, networking, mobile, performance.
-- [ui-patterns.md](references/ui-patterns.md): commands, settings UI, views, native controls, CSS, RTL, accessibility, framework UI.
-- [editor-integration.md](references/editor-integration.md): Editor API, Markdown rendering, CodeMirror extensions.
-- [testing-and-debugging.md](references/testing-and-debugging.md): build layers, Obsidian CLI loop, regression matrices.
-- [release-and-submission.md](references/release-and-submission.md): manifest rules, policies, release assets, GitHub Actions, Community directory.
+- Compare audit results with the baseline. A text match is a review lead. Inspect the actual code before acting. Resolve new errors and explain existing issues or unverified checks.
+- For source changes, inspect and run the relevant project scripts, including type checking, lint, tests, formatting checks and the production build. Check the emitted bundle and run `git diff --check` when applicable. For bundle-only work verify JSON and `node --check main.js` and state that source checks are unavailable.
+- Exercise affected behavior with the actual artifacts in a disposable development vault. Test reload, disable, re-enable, cleanup and relevant failure paths. Restart after manifest changes. Check mobile-critical paths on a device when available.
+- Report what ran, what changed and what remains untested. Tag, upload, publish or submit only when authorized.
